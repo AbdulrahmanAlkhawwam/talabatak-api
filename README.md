@@ -1,6 +1,6 @@
-# FlashyCart API
+# Talabatak API
 
-The demo backend for [FlashyCart](https://github.com/AbdulrahmanAlkhawwam/Prog_Lang-pro), a
+The demo backend for [Talabatak](https://github.com/AbdulrahmanAlkhawwam/talabatak), a
 food-ordering app. A small NestJS server with sample shops, dishes, orders and one demo
 account, made to run on **Vercel** (or locally) with no setup beyond an optional Redis database.
 
@@ -20,7 +20,7 @@ account, made to run on **Vercel** (or locally) with no setup beyond an optional
 4. Deploy, then open `https://<your-project>.vercel.app/api`. It should answer:
 
    ```json
-   {"name":"FlashyCart demo API","ok":true,"sharedStorage":true}
+   {"name":"Talabatak demo API","ok":true,"sharedStorage":true}
    ```
 
 5. Build the app with `HOST=https://<your-project>.vercel.app` (see the app's README).
@@ -30,7 +30,7 @@ account, made to run on **Vercel** (or locally) with no setup beyond an optional
 | `TOKEN_SECRET` | yes | Signs the login tokens |
 | `KV_REST_API_URL`, `KV_REST_API_TOKEN` | recommended | Upstash Redis storage (also read as `UPSTASH_REDIS_REST_URL` / `_TOKEN`) |
 | `SHOW_OTP` | no | `false` hides sign-up codes from the answers |
-| `STORE_KEY` | no | Redis key for the data, default `flashycart:db` |
+| `STORE_KEY` | no | Redis key for the data, default `talabatak:db` |
 
 ### Why Redis
 
@@ -99,7 +99,7 @@ scripts/make_images.py   draws the pictures (needs Pillow)
 To redraw the pictures and refresh the app's bundled copy:
 
 ```bash
-python3 scripts/make_images.py ../Prog_Lang-pro
+python3 scripts/make_images.py ../talabatak
 ```
 
 ## License

@@ -8,7 +8,7 @@ async function bootstrap() {
   const port = Number(process.env.PORT ?? 8000);
   await app.listen(port, '0.0.0.0');
 
-  const log = new Logger('FlashyCart');
+  const log = new Logger('Talabatak');
   const lan = Object.values(networkInterfaces())
     .flat()
     .find((i) => i && i.family === 'IPv4' && !i.internal)?.address;

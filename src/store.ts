@@ -34,7 +34,7 @@ class FileStore implements Store {
 class RedisStore implements Store {
   readonly name = 'Upstash Redis';
   readonly shared = true;
-  private readonly key = process.env.STORE_KEY || 'flashycart:db';
+  private readonly key = process.env.STORE_KEY || 'talabatak:db';
 
   constructor(private readonly url: string, private readonly token: string) {}
 
@@ -61,6 +61,6 @@ export function createStore(): Store {
   const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
   const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
   if (url && token) return new RedisStore(url, token);
-  const file = process.env.VERCEL ? '/tmp/flashycart-db.json' : join(__dirname, '..', 'data', 'db.json');
+  const file = process.env.VERCEL ? '/tmp/talabatak-db.json' : join(__dirname, '..', 'data', 'db.json');
   return new FileStore(file);
 }

@@ -6,7 +6,7 @@ import type { User } from './db.service';
  * check them without shared storage (Vercel may answer each request from a
  * different instance). Set TOKEN_SECRET in production.
  */
-const SECRET = process.env.TOKEN_SECRET || 'flashycart-demo-secret';
+const SECRET = process.env.TOKEN_SECRET || 'talabatak-demo-secret';
 
 const sign = (body: string) => createHmac('sha256', SECRET).update(body).digest('base64url');
 

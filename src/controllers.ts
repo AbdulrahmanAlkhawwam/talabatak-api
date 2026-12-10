@@ -273,6 +273,6 @@ export class HealthController {
   @Public()
   @Get()
   health() {
-    return { name: 'FlashyCart demo API', ok: true, sharedStorage: this.db.shared };
+    return { name: 'Talabatak demo API', ok: true, sharedStorage: this.db.shared };
   }
 }

@@ -1,7 +1,7 @@
 {
-  "name": "flashycart-api",
+  "name": "talabatak-api",
   "version": "1.0.0",
-  "description": "Small NestJS API with sample data for the FlashyCart app",
+  "description": "Small NestJS API with sample data for the Talabatak app",
   "private": true,
   "license": "MIT",
   "scripts": {

@@ -1,5 +1,5 @@
 {
-  "name": "flashycart-backend",
+  "name": "flashycart-api",
   "version": "1.0.0",
   "description": "Small NestJS API with sample data for the FlashyCart app",
   "private": true,

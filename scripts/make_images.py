@@ -6,6 +6,7 @@ Run: python3 scripts/make_images.py
 """
 import math
 import random
+import sys
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -98,9 +99,12 @@ if __name__ == "__main__":
         product(name, *spec)
     for shop_id, spec in SHOPS.items():
         shop(shop_id, *spec)
+    print(f"wrote {len(PRODUCTS)} products and {len(SHOPS)} shops to {OUT}")
     # The app bundles the same pictures as a fallback (assets/demo/images).
-    import shutil
-    app_copy = Path(__file__).resolve().parents[2] / "assets" / "demo" / "images"
-    shutil.rmtree(app_copy, ignore_errors=True)
-    shutil.copytree(OUT, app_copy)
-    print(f"wrote {len(PRODUCTS)} products and {len(SHOPS)} shops to {OUT} and {app_copy}")
+    # Pass the app's folder to refresh that copy too.
+    if len(sys.argv) > 1:
+        import shutil
+        app_copy = Path(sys.argv[1]).resolve() / "assets" / "demo" / "images"
+        shutil.rmtree(app_copy, ignore_errors=True)
+        shutil.copytree(OUT, app_copy)
+        print(f"copied them to {app_copy}")

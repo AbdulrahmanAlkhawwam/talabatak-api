@@ -4,8 +4,9 @@ import {
 } from '@nestjs/common';
 import { AuthedRequest, Public } from './auth.guard';
 import { DbService } from './db.service';
-import { DEMO_OTP, productCategories, products, shops, shopTypes } from './seed';
+import { productCategories, products, shops, shopTypes } from './seed';
 import { orderJson, productJson, shopJson, userJson } from './serializers';
+import { demoCode, hashCode, newCode } from './tokens';
 
 const text = (value: unknown, field: string, min = 1, max = 100): string => {
   const s = typeof value === 'string' ? value.trim() : '';
@@ -56,25 +57,39 @@ export class AuthController {
       latitude: null,
       longitude: null,
     });
-    return { user: userJson(user), token: this.db.issueToken(user) };
+    const code = newCode();
+    user.otp_hash = hashCode(user.id, code);
+    return { user: userJson(user), token: this.db.issueToken(user), ...demoCode(code) };
   }
 
   @Post('register/otp')
   @HttpCode(200)
   otp(@Req() req: AuthedRequest, @Body() body: { otp?: unknown }) {
-    if (String(body.otp ?? '') !== DEMO_OTP) {
+    const code = String(body.otp ?? '').trim();
+    if (!req.user.otp_hash || hashCode(req.user.id, code) !== req.user.otp_hash) {
       throw new BadRequestException('The code is not correct');
     }
     req.user.is_verified = 1;
+    req.user.otp_hash = null;
     this.db.save();
-    return { status: true };
+    // A new token, so other server instances also see the account as verified.
+    return { status: true, token: this.db.issueToken(req.user) };
+  }
+
+  @Post('register/resend')
+  @HttpCode(200)
+  resend(@Req() req: AuthedRequest) {
+    if (req.user.is_verified) throw new BadRequestException('This account is already verified');
+    const code = newCode();
+    req.user.otp_hash = hashCode(req.user.id, code);
+    this.db.save();
+    return { status: true, token: this.db.issueToken(req.user), ...demoCode(code) };
   }
 
   @Post('logout')
   @HttpCode(200)
   logout(@Req() req: AuthedRequest) {
-    delete this.db.data.tokens[req.token];
-    this.db.save();
+    this.db.revoke(req.token);
     return { status: true };
   }
 }
@@ -99,7 +114,7 @@ export class ProfileController {
       req.user.longitude = lng;
     }
     this.db.save();
-    return { user: userJson(req.user) };
+    return { user: userJson(req.user), token: this.db.issueToken(req.user) };
   }
 
   @Delete()
@@ -108,10 +123,7 @@ export class ProfileController {
     this.db.data.users = this.db.data.users.filter((u) => u.id !== id);
     this.db.data.orders = this.db.data.orders.filter((o) => o.user_id !== id);
     delete this.db.data.favorites[id];
-    for (const [token, owner] of Object.entries(this.db.data.tokens)) {
-      if (owner === id) delete this.db.data.tokens[token];
-    }
-    this.db.save();
+    this.db.revoke(req.token);
     return { status: true };
   }
 }
@@ -250,5 +262,17 @@ export class FavoriteController {
     this.db.data.favorites[req.user.id] = this.ids(req).filter((x) => x !== id);
     this.db.save();
     return { status: true };
+  }
+}
+
+/** GET /api: a quick check that the deployment works and where data is kept. */
+@Controller()
+export class HealthController {
+  constructor(private readonly db: DbService) {}
+
+  @Public()
+  @Get()
+  health() {
+    return { name: 'FlashyCart demo API', ok: true, sharedStorage: this.db.shared };
   }
 }

@@ -98,4 +98,9 @@ if __name__ == "__main__":
         product(name, *spec)
     for shop_id, spec in SHOPS.items():
         shop(shop_id, *spec)
-    print(f"wrote {len(PRODUCTS)} products and {len(SHOPS)} shops to {OUT}")
+    # The app bundles the same pictures as a fallback (assets/demo/images).
+    import shutil
+    app_copy = Path(__file__).resolve().parents[2] / "assets" / "demo" / "images"
+    shutil.rmtree(app_copy, ignore_errors=True)
+    shutil.copytree(OUT, app_copy)
+    print(f"wrote {len(PRODUCTS)} products and {len(SHOPS)} shops to {OUT} and {app_copy}")

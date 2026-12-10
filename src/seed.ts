@@ -113,4 +113,3 @@ export const demoUser = {
 };
 
 /** Every new account is verified with this code (the demo sends no SMS). */
-export const DEMO_OTP = '123456';

@@ -1,0 +1,254 @@
+import {
+  BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, NotFoundException,
+  Param, ParseIntPipe, Post, Put, Req, UnauthorizedException,
+} from '@nestjs/common';
+import { AuthedRequest, Public } from './auth.guard';
+import { DbService } from './db.service';
+import { DEMO_OTP, productCategories, products, shops, shopTypes } from './seed';
+import { orderJson, productJson, shopJson, userJson } from './serializers';
+
+const text = (value: unknown, field: string, min = 1, max = 100): string => {
+  const s = typeof value === 'string' ? value.trim() : '';
+  if (s.length < min || s.length > max) {
+    throw new BadRequestException(`${field} must be ${min}-${max} characters`);
+  }
+  return s;
+};
+
+const phone = (value: unknown): number => {
+  const digits = String(value ?? '').replace(/\D/g, '');
+  if (digits.length < 8 || digits.length > 12) {
+    throw new BadRequestException('phone number format is not correct');
+  }
+  return Number(digits);
+};
+
+const search = (value: unknown) => (typeof value === 'string' ? value.trim().toLowerCase() : '');
+
+@Controller()
+export class AuthController {
+  constructor(private readonly db: DbService) {}
+
+  @Public()
+  @Post('login')
+  @HttpCode(200)
+  login(@Body() body: { phone?: unknown; password?: unknown }) {
+    const user = this.db.data.users.find((u) => u.phone === phone(body.phone));
+    if (!user || !this.db.checkPassword(user, String(body.password ?? ''))) {
+      throw new UnauthorizedException('Wrong phone number or password');
+    }
+    return { user: userJson(user), token: this.db.issueToken(user) };
+  }
+
+  @Public()
+  @Post('register')
+  register(@Body() body: Record<string, unknown>) {
+    const number = phone(body.phone);
+    if (this.db.data.users.some((u) => u.phone === number)) {
+      throw new ConflictException('This phone number already has an account');
+    }
+    const user = this.db.createUser({
+      first_name: text(body.first_name, 'first name', 2, 20),
+      last_name: text(body.last_name, 'last name', 2, 20),
+      phone: number,
+      password: text(body.password, 'password', 8, 20),
+      is_verified: 0,
+      latitude: null,
+      longitude: null,
+    });
+    return { user: userJson(user), token: this.db.issueToken(user) };
+  }
+
+  @Post('register/otp')
+  @HttpCode(200)
+  otp(@Req() req: AuthedRequest, @Body() body: { otp?: unknown }) {
+    if (String(body.otp ?? '') !== DEMO_OTP) {
+      throw new BadRequestException('The code is not correct');
+    }
+    req.user.is_verified = 1;
+    this.db.save();
+    return { status: true };
+  }
+
+  @Post('logout')
+  @HttpCode(200)
+  logout(@Req() req: AuthedRequest) {
+    delete this.db.data.tokens[req.token];
+    this.db.save();
+    return { status: true };
+  }
+}
+
+@Controller('profile')
+export class ProfileController {
+  constructor(private readonly db: DbService) {}
+
+  @Get()
+  get(@Req() req: AuthedRequest) {
+    return { user: userJson(req.user) };
+  }
+
+  @Put()
+  update(@Req() req: AuthedRequest, @Body() body: Record<string, unknown>) {
+    req.user.first_name = text(body.first_name, 'first name', 2, 20);
+    req.user.last_name = text(body.last_name, 'last name', 2, 20);
+    const lat = Number(body.latitude);
+    const lng = Number(body.longitude);
+    if (body.latitude != null && body.longitude != null && Number.isFinite(lat) && Number.isFinite(lng)) {
+      req.user.latitude = lat;
+      req.user.longitude = lng;
+    }
+    this.db.save();
+    return { user: userJson(req.user) };
+  }
+
+  @Delete()
+  remove(@Req() req: AuthedRequest) {
+    const id = req.user.id;
+    this.db.data.users = this.db.data.users.filter((u) => u.id !== id);
+    this.db.data.orders = this.db.data.orders.filter((o) => o.user_id !== id);
+    delete this.db.data.favorites[id];
+    for (const [token, owner] of Object.entries(this.db.data.tokens)) {
+      if (owner === id) delete this.db.data.tokens[token];
+    }
+    this.db.save();
+    return { status: true };
+  }
+}
+
+@Controller()
+export class CatalogController {
+  /** Shop types, e.g. "Pizza". */
+  @Get('type')
+  types() {
+    return shopTypes;
+  }
+
+  /** Product categories that a shop sells. */
+  @Get('type/:shopId/store')
+  shopCategories(@Param('shopId', ParseIntPipe) shopId: number) {
+    const ids = new Set(products.filter((p) => p.store_Id === shopId).map((p) => p.category_Id));
+    return productCategories.filter((c) => ids.has(c.id));
+  }
+
+  @Get('category')
+  categories() {
+    return productCategories;
+  }
+
+  @Get('store')
+  shops() {
+    return shops.map(shopJson);
+  }
+
+  @Get('store/:typeId/type')
+  shopsOfType(@Param('typeId', ParseIntPipe) typeId: number) {
+    return shops.filter((s) => s.type_ids.includes(typeId)).map(shopJson);
+  }
+
+  @Get('store/:id')
+  shop(@Param('id', ParseIntPipe) id: number) {
+    const shop = shops.find((s) => s.id === id);
+    if (!shop) throw new NotFoundException('Shop not found');
+    return shopJson(shop);
+  }
+
+  @Post('store/search')
+  @HttpCode(200)
+  searchShops(@Body() body: { store_name?: unknown }) {
+    const q = search(body.store_name);
+    return shops.filter((s) => s.store_name.toLowerCase().includes(q)).map(shopJson);
+  }
+
+  @Get('product/:shopId/store')
+  shopProducts(@Param('shopId', ParseIntPipe) shopId: number) {
+    return products.filter((p) => p.store_Id === shopId).map(productJson);
+  }
+
+  @Post('product/search')
+  @HttpCode(200)
+  searchProducts(@Body() body: { product_name?: unknown }) {
+    const q = search(body.product_name);
+    return products.filter((p) => p.product_name.toLowerCase().includes(q)).map(productJson);
+  }
+}
+
+@Controller('order')
+export class OrderController {
+  constructor(private readonly db: DbService) {}
+
+  @Get()
+  list(@Req() req: AuthedRequest) {
+    return this.db.data.orders
+      .filter((o) => o.user_id === req.user.id)
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .map((o) => orderJson(o, products));
+  }
+
+  @Post()
+  create(@Req() req: AuthedRequest, @Body() body: unknown) {
+    if (!Array.isArray(body) || body.length === 0) {
+      throw new BadRequestException('The cart is empty');
+    }
+    const items = body.map((line) => {
+      const product = products.find((p) => p.id === Number(line?.product_id));
+      const quantity = Number(line?.quantity);
+      if (!product || !Number.isInteger(quantity) || quantity < 1) {
+        throw new BadRequestException('The cart has a product that is not available');
+      }
+      return { product_id: product.id, quantity };
+    });
+    const now = new Date().toISOString();
+    const order = { id: this.db.nextId(this.db.data.orders), user_id: req.user.id, status: 'PENDING' as const, items, created_at: now, updated_at: now };
+    this.db.data.orders.push(order);
+    this.db.save();
+    return orderJson(order, products);
+  }
+
+  @Delete('cancelled/:id')
+  cancel(@Req() req: AuthedRequest, @Param('id', ParseIntPipe) id: number) {
+    const order = this.db.data.orders.find((o) => o.id === id && o.user_id === req.user.id);
+    if (!order) throw new NotFoundException('Order not found');
+    if (order.status !== 'PENDING') throw new BadRequestException('Only pending orders can be cancelled');
+    order.status = 'CANCELLED';
+    order.updated_at = new Date().toISOString();
+    this.db.save();
+    return orderJson(order, products);
+  }
+}
+
+@Controller('favorite')
+export class FavoriteController {
+  constructor(private readonly db: DbService) {}
+
+  private ids(req: AuthedRequest): number[] {
+    return (this.db.data.favorites[req.user.id] ??= []);
+  }
+
+  @Get()
+  list(@Req() req: AuthedRequest) {
+    const ids = this.ids(req);
+    return products.filter((p) => ids.includes(p.id)).map(productJson);
+  }
+
+  @Get('isFavorite/:id')
+  isFavorite(@Req() req: AuthedRequest, @Param('id', ParseIntPipe) id: number) {
+    return { isFavorite: this.ids(req).includes(id) };
+  }
+
+  @Post(':id')
+  add(@Req() req: AuthedRequest, @Param('id', ParseIntPipe) id: number) {
+    if (!products.some((p) => p.id === id)) throw new NotFoundException('Product not found');
+    const ids = this.ids(req);
+    if (!ids.includes(id)) ids.push(id);
+    this.db.save();
+    return { status: true };
+  }
+
+  @Delete(':id')
+  remove(@Req() req: AuthedRequest, @Param('id', ParseIntPipe) id: number) {
+    this.db.data.favorites[req.user.id] = this.ids(req).filter((x) => x !== id);
+    this.db.save();
+    return { status: true };
+  }
+}

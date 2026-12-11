@@ -7,16 +7,20 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "start": "npm run build && node dist/main.js",
-    "start:dev": "tsc -p tsconfig.json --watch --preserveWatchOutput & node --watch dist/main.js"
+    "start:dev": "tsc -p tsconfig.json --watch --preserveWatchOutput & node --watch dist/main.js",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "test:live": "node --test test/*.test.mjs"
   },
   "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
     "@nestjs/common": "^11.0.0",
     "@nestjs/core": "^11.0.0",
     "@nestjs/platform-express": "^11.0.0",
     "@nestjs/serve-static": "^5.0.0",
+    "@nestjs/swagger": "^11.4.8",
+    "express": "^5.1.0",
     "reflect-metadata": "^0.2.2",
-    "rxjs": "^7.8.1",
-    "express": "^5.1.0"
+    "rxjs": "^7.8.1"
   },
   "devDependencies": {
     "@types/express": "^5.0.0",

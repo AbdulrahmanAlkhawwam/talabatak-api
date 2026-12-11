@@ -68,8 +68,9 @@ API_URL=https://talabatak-api.vercel.app npm run test:live     # checks a deploy
 
 They cover login, every catalogue route, pictures, the docs, the whole sign-up with codes,
 orders, favourites, profile updates, logout and account deletion. Accounts they create are
-deleted. GitHub Actions runs them on every push, and again against production after each
-Vercel deployment (`.github/workflows/test.yml`).
+deleted. GitHub Actions (`.github/workflows/test.yml`) runs them on every push; after a push
+to `main` it waits until production serves that commit (the health check reports it) and runs
+them again live. They also run against production every day.
 
 ## Endpoints
 

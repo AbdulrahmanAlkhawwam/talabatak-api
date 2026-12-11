@@ -3,14 +3,17 @@ name: Tests
 on:
   push:
   pull_request:
-  # Vercel reports each deployment to GitHub; test production once it is live.
-  deployment_status:
+  schedule:
+    - cron: '0 6 * * *' # daily check that production still works
   workflow_dispatch:
+
+env:
+  API_URL: https://talabatak-api.vercel.app
 
 jobs:
   api:
     name: API tests (local server)
-    if: github.event_name != 'deployment_status'
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,17 +26,27 @@ jobs:
 
   live:
     name: Live tests (production)
+    needs: api
+    # After a push to main, once Vercel serves that commit; also daily and by hand.
     if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'deployment_status' &&
-       github.event.deployment_status.state == 'success' &&
-       github.event.deployment_status.environment == 'Production')
+      always() &&
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.api.result == 'success'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Wait for Vercel to deploy this commit
+        if: github.event_name == 'push'
+        run: |
+          want="${GITHUB_SHA::7}"
+          for i in $(seq 1 40); do
+            got=$(curl -s "$API_URL/api" | node -pe 'JSON.parse(require("fs").readFileSync(0)).commit' 2>/dev/null || true)
+            echo "deployed: $got, waiting for: $want"
+            [ "$got" = "$want" ] && exit 0
+            sleep 15
+          done
+          echo "Production did not pick up $want within 10 minutes"; exit 1
       - run: npm run test:live
-        env:
-          API_URL: https://talabatak-api.vercel.app

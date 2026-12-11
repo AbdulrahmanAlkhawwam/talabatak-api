@@ -317,6 +317,12 @@ export class HealthController {
   @Public()
   @Get()
   health() {
-    return { name: 'Talabatak demo API', ok: true, sharedStorage: this.db.shared };
+    return {
+      name: 'Talabatak demo API',
+      ok: true,
+      sharedStorage: this.db.shared,
+      // The deployed commit on Vercel, so CI can wait for a push to go live.
+      commit: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? null,
+    };
   }
 }

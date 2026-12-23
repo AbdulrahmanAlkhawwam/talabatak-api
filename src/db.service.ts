@@ -28,6 +28,8 @@ export interface Order {
   updated_at: string;
 }
 
+const DEMO_ID = 1;
+
 interface Data {
   users: User[];
   /** Tokens that were logged out before they expire. */
@@ -66,12 +68,41 @@ export class DbService {
     if (json) {
       const data = JSON.parse(json);
       this.data = { ...this.fresh(), ...data, revoked: data.revoked ?? [] };
+      if (this.restoreDemo()) await this.flush();
     } else {
       this.log.log('No saved data yet: starting from the demo data');
       this.dirty = true;
       await this.flush();
     }
     this.loaded = true;
+  }
+
+  /** The published demo account, which visitors share and may not remove. */
+  isDemo(user: { id: number }): boolean {
+    return user.id === DEMO_ID;
+  }
+
+  /**
+   * Brings the demo account back when the saved data has lost it, or has it
+   * without a password (the guard re-creates a deleted account that way from
+   * a token still in use). True when something was changed.
+   */
+  private restoreDemo(): boolean {
+    const found = this.data.users.find((u) => this.isDemo(u));
+    if (found?.password_hash) return false;
+
+    const { users, orders, favorites } = this.fresh();
+    // First in the list, so login finds it before anyone who took its number.
+    this.data.users = [users[0], ...this.data.users.filter((u) => u !== found)];
+    if (!this.data.orders.some((o) => o.user_id === DEMO_ID)) {
+      for (const order of orders) {
+        this.data.orders.push({ ...order, id: this.nextId(this.data.orders) });
+      }
+    }
+    this.data.favorites[DEMO_ID] ??= favorites[DEMO_ID];
+    this.save();
+    this.log.warn('The demo account was missing and has been restored');
+    return true;
   }
 
   /** Marks the data as changed; it is written once the request is done. */
@@ -120,7 +151,7 @@ export class DbService {
     return {
       users: [
         {
-          id: 1,
+          id: DEMO_ID,
           first_name: demoUser.first_name,
           last_name: demoUser.last_name,
           phone: demoUser.phone,

@@ -81,6 +81,19 @@ describe('login', () => {
     assert.equal(data.user.first_name, 'Sam');
   });
 
+  test('the shared demo account keeps its name and cannot be deleted', async () => {
+    const token = await login();
+    const { user } = (await call('GET', '/profile', { token })).data;
+    const edited = await call('PUT', '/profile', {
+      token,
+      body: { first_name: 'Changed', last_name: 'Name', latitude: user.latitude, longitude: user.longitude },
+    });
+    assert.equal(edited.status, 200);
+    assert.equal(edited.data.user.first_name, 'Sam');
+    assert.equal((await call('DELETE', '/profile', { token })).status, 403);
+    assert.ok(await login(), 'the demo account still logs in');
+  });
+
   test('wrong password is refused', async () => {
     const { status } = await call('POST', '/login', { body: { ...DEMO, password: 'nope-nope' } });
     assert.equal(status, 401);

@@ -4,7 +4,8 @@ The demo backend for [Talabatak](https://github.com/AbdulrahmanAlkhawwam/talabat
 food-ordering app. A small NestJS server with sample shops, dishes, orders and one demo
 account, made to run on **Vercel** (or locally) with no setup beyond an optional Redis database.
 
-- **Demo account:** phone `0912345678`, password `password123`
+- **Demo account:** phone `0912345678`, password `password123`. It is shared, so it cannot be
+  renamed or deleted, and the server restores it if the saved data ever loses it.
 - **Sign-up codes:** the server sends no text messages. It returns each six-digit code in its
   answer, and the app shows it on the code screen (set `SHOW_OTP=false` to stop that).
 - **Pictures:** 34 generated shop and dish pictures, served as static files.

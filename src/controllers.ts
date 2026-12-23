@@ -1,5 +1,5 @@
 import {
-  BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, NotFoundException,
+  BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, HttpCode, NotFoundException,
   Param, ParseIntPipe, Post, Put, Req, UnauthorizedException,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -121,8 +121,13 @@ export class ProfileController {
   @ApiBody({ schema: { type: 'object', example: { first_name: 'Sam', last_name: 'Demo', latitude: 33.51, longitude: 36.29 } } })
   @Put()
   update(@Req() req: AuthedRequest, @Body() body: Record<string, unknown>) {
-    req.user.first_name = text(body.first_name, 'first name', 2, 20);
-    req.user.last_name = text(body.last_name, 'last name', 2, 20);
+    const firstName = text(body.first_name, 'first name', 2, 20);
+    const lastName = text(body.last_name, 'last name', 2, 20);
+    // Everyone shares the demo account: its location may change, its name stays.
+    if (!this.db.isDemo(req.user)) {
+      req.user.first_name = firstName;
+      req.user.last_name = lastName;
+    }
     const lat = Number(body.latitude);
     const lng = Number(body.longitude);
     if (body.latitude != null && body.longitude != null && Number.isFinite(lat) && Number.isFinite(lng)) {
@@ -136,6 +141,9 @@ export class ProfileController {
   @ApiOperation({ summary: 'Delete the account and its orders' })
   @Delete()
   remove(@Req() req: AuthedRequest) {
+    if (this.db.isDemo(req.user)) {
+      throw new ForbiddenException('The demo account is shared and cannot be deleted');
+    }
     const id = req.user.id;
     this.db.data.users = this.db.data.users.filter((u) => u.id !== id);
     this.db.data.orders = this.db.data.orders.filter((o) => o.user_id !== id);
